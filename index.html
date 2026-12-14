@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>RangeBot · 高尔夫集球仿真</title>
+<meta name="description" content="在高尔夫练习场中切换 Go2 四足与 Go2-W 轮足，观看自主集球，或手动驾驶机器人。">
+<meta name="theme-color" content="#142821">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 40'%3E%3Crect width='44' height='40' fill='%23101e1c' rx='9'/%3E%3Cpath fill='%23c2fa52' d='M1 35 17 5H41L37 13H22L10 35ZM15 35 25 17H40L36 25H30L36 35H26L23 30 20 35Z'/%3E%3C/svg%3E"><link rel="modulepreload" href="./simulator.js">
+<style>
+*{box-sizing:border-box}
+:root{--lime:#c2fa52;--ink:#101e1c;--pad:clamp(16px,2.65vw,54px);font-family:Inter,"Segoe UI","Microsoft YaHei",sans-serif;color:white;font-variant-numeric:tabular-nums}
+body{height:100dvh;margin:0;overflow:hidden;background:#516b43;user-select:none}
+#view,.vignette{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+.vignette{pointer-events:none;background:linear-gradient(180deg,rgba(9,28,39,.54),transparent 19%,transparent 68%,rgba(7,18,14,.49)),radial-gradient(ellipse 44% 52% at 0% 34%,#0c211884,transparent)}
+header,.row,button,.tabs,.tools,.bottom,.actions,.brand{display:flex;align-items:center}
+header,.bottom{position:fixed;left:var(--pad);right:var(--pad);justify-content:space-between;pointer-events:none}
+header{top:calc(var(--pad)*.8)}
+header>*,.bottom>*{pointer-events:auto}
+.brand{gap:12px}.brand b{font:italic 900 27px Arial;letter-spacing:-1.3px}
+
+.logo{width:40px;height:38px;color:var(--lime)}
+.tools{gap:10px}
+.glass,dialog{background:rgba(14,28,28,.83);border:1px solid #ffffff29;box-shadow:0 5px 22px #001a1526;backdrop-filter:blur(18px);border-radius:18px}
+button{cursor:pointer;justify-content:center;background:transparent;color:inherit;border:0;border-radius:12px;font-family:inherit;font-size:14px;font-weight:600;height:42px;padding:0 15px;gap:8px;white-space:nowrap;transition:background .16s}
+button:hover{background:#ffffff24}button:active{transform:scale(.97)}button:disabled{opacity:.45;cursor:default}
+button:focus-visible{outline:2px solid var(--lime)}
+button svg,.row svg{height:19px;width:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.tools button{height:34px;padding:0 13px;font-size:13px;border-radius:10px}
+.tools .icon{width:44px;height:44px;border-radius:14px}
+.tabs,.actions{padding:5px;gap:2px}
+.tabs button.active,.active{background:#ffffff26;color:var(--lime)}
+#rate{border-radius:15px;padding:4px}
+#rate button.active{background:var(--lime);color:var(--ink)}
+#stats{position:fixed;top:clamp(97px,15vh,180px);left:var(--pad);text-shadow:0 2px 13px #081a1860;pointer-events:none}
+#status{font-size:14px;letter-spacing:1.3px;font-weight:700;gap:9px}
+#status:before{content:"";width:9px;height:9px;background:var(--lime);border-radius:50%;box-shadow:0 0 0 5px #bafa5529,0 0 14px #aafe4b}
+#status.off:before{background:#ffcd65;box-shadow:0 0 0 5px #ffc45124}
+.counter{gap:10px;align-items:baseline;line-height:1.1;margin-top:3px}
+#count{font-size:clamp(54px,5.55vw,98px);letter-spacing:-3px;font-weight:650;font-family:Arial}
+.total{font:500 23px Arial;color:#ffffffd9}
+.numbers .row{gap:7px;font-size:12px;color:#ffffffed}.numbers svg{width:16px}
+.numbers strong{display:inline-block;margin-top:5px;font-size:22px;letter-spacing:-.6px}
+.numbers small{font-size:13px;color:#ffffffd9;margin-left:4px}
+.bottom{bottom:var(--pad);align-items:flex-end}
+#angles button{font-size:13px;padding:0 12px}
+.actions{position:absolute;left:50%;transform:translateX(-50%);padding:7px;gap:3px;border-radius:20px}
+.actions button{height:46px;padding:0 16px}.actions .icon{width:46px;padding:0}
+#play{background:var(--lime);color:var(--ink);min-width:96px}
+#play:hover{background:#d3ff83}
+.divider{width:1px;height:24px;background:#ffffff38;margin:0 3px}
+#hint,#notice,#drive{position:fixed;left:50%;transform:translateX(-50%);font-size:13px;letter-spacing:.6px;padding:10px 16px;white-space:nowrap}
+#hint,#drive{bottom:calc(var(--pad) + 76px)}#notice{top:12%;color:var(--lime)}
+#drive{display:flex;gap:5px;padding:5px;align-items:center}
+#drive span{padding:0 8px}#drive button{background:#ffffff17;touch-action:none;min-width:43px}
+[hidden]{display:none!important}
+dialog{color:white;width:min(420px,93%);padding:24px;background:#142521ee}
+dialog::backdrop{background:#0c1d2070}
+h2{font-size:19px;margin:0}dialog button{margin-left:auto}
+p{font-size:14px;line-height:1.8;color:#e1e9e6}p b{color:var(--lime)}
+#loading{position:fixed;inset:0;display:grid;place-content:center;background:#152422;letter-spacing:2px;text-align:center;z-index:5}
+@media(max-width:570px){.tools{gap:5px}.tools button{padding:0 8px;height:30px}.tools .icon{width:36px;height:36px}#notice{top:34%}#drive span{display:none}}
+.brand b{font-size:21px}.brand{gap:8px}.logo{width:31px}
+#stats{top:calc(var(--pad)*.8 + 54px);display:grid;grid-template-columns:auto auto;gap:3px 15px;text-shadow:0 1px 6px #0018099c}
+#status{font-size:12px;grid-column:1/-1;letter-spacing:1px}
+#count{font-size:34px;letter-spacing:-1px}.counter{align-items:baseline;gap:5px;margin:0}.total{font-size:15px}
+.numbers{display:flex;align-items:center;gap:12px}.numbers>div{display:flex;align-items:baseline;gap:3px}
+.numbers strong{font-size:16px}.numbers small{margin:0;font-size:11px}.numbers .row{font-size:12px}
+.bottom{justify-content:center;gap:9px;bottom:clamp(14px,3.2vh,38px)}
+#angles,.actions{position:static;transform:none;flex-direction:row;margin:0;padding:4px;gap:1px;border-radius:15px}
+.actions button,#angles button{font-size:13px;height:37px;padding:0 12px;gap:6px}
+#play{min-width:80px}.divider{height:19px}.actions .icon{width:39px}
+#drive,#hint{top:auto;right:auto;left:50%;transform:translateX(-50%);bottom:90px}
+@media(max-width:640px){#angles button{font-size:0;padding:0 9px;gap:0}.actions button{padding:0 8px}#play{min-width:64px}.actions .icon{width:32px}.actions button svg{width:16px}.bottom{gap:4px}.divider{display:none}.numbers .row{font-size:11px}}
+@media(max-width:430px){#angles button{padding:0 6px}.actions button{gap:2px}.actions button:not(.icon) svg{display:none}#play{min-width:46px}.bottom{left:3px;right:3px}}
+#motorInfo{position:fixed;left:50%;bottom:142px;transform:translateX(-50%);white-space:nowrap;font-size:13px;padding:8px 14px}
+@media(max-width:740px){#angles button{font-size:0;gap:0;padding:0 7px}}
+@media(max-width:440px){.bottom{flex-direction:column;align-items:center}#drive,#hint{bottom:126px}#motorInfo{bottom:190px}.brand b{font-size:15px}}
+#view{background:#203627}
+#models{position:fixed;top:calc(var(--pad)*.8);left:50%;transform:translateX(-50%);display:flex;gap:4px;padding:4px;border-radius:16px}
+#models a{display:flex;align-items:center;justify-content:center;color:white;text-decoration:none;font-size:14px;font-weight:600;height:36px;padding:0 18px;border-radius:12px;gap:9px}
+#models a:hover{background:#ffffff20}
+#models a[aria-current]{background:var(--lime);color:var(--ink)}
+a:focus-visible{outline:2px solid var(--lime)}
+#loading{z-index:2;background:linear-gradient(#071b184a,#071b18a8),url('./field.jpg') center/cover;pointer-events:none}
+#loading>div{background:#0b231ff0;max-width:90vw;border-radius:18px;padding:22px 28px;line-height:1.6}
+#loading span{display:block;font-size:14px;letter-spacing:0;color:#ffffffbb;margin-top:5px}
+#loading button{pointer-events:auto;background:var(--lime);color:var(--ink);margin:12px auto 0}
+body:not(.ready) :is(#angles,.actions,#stats,#rate,#help,#fpv){visibility:hidden}
+header,#models{z-index:3}
+#cinema{width:min(1230px,96vw);padding:16px}#cinema video{display:block;width:100%;max-height:72dvh;background:#000;border-radius:10px;margin-top:12px}
+#cinema h2{font-size:16px}dialog{max-height:88dvh}dialog p{font-size:16px}dialog a{color:var(--lime)}
+#sensor{cursor:pointer;border:1px solid #ffffff66;box-shadow:0 6px 22px #021a1566}
+#status,.actions button,#angles button,#hint,#drive,.tools button{font-size:14px}
+#drive button{height:48px;min-width:58px;background:#ffffff25;touch-action:none}
+#drive button:active{background:var(--lime);color:var(--ink)}
+#watch{display:flex;align-items:center;gap:7px;border-radius:14px;height:44px}
+#fpv{display:flex;align-items:center}
+@media(max-width:1040px){
+ #models{top:85px}#stats{top:85px}
+ #stats{display:flex;flex-direction:column;align-items:flex-start}
+}
+@media(max-width:810px){
+ #models{top:74px}
+ #stats{top:136px}
+ #rate{position:absolute;top:60px;right:0}
+ #sensor{top:132px!important;width:min(46vw,310px)!important}
+ .brand b{font-size:19px}.actions button{padding:0 9px}#angles button{padding:0 9px}
+ #motorInfo{bottom:130px}
+}
+@media(max-width:740px){
+ #models{left:var(--pad);transform:none;top:73px}
+ #models a{font-size:14px;height:33px;padding:0 11px}
+ #rate{top:calc(73px - var(--pad)*.8)}#rate button{padding:0 8px;height:33px}
+ #watch{height:37px}
+ #stats{top:133px}
+ #count{font-size:28px}#angles button{font-size:0}
+ #notice{top:37%}
+ #help,#fpv{height:37px;width:37px}
+}
+@media(max-width:580px){
+ .bottom{flex-direction:column;align-items:center}
+ #angles button{font-size:14px;gap:5px}
+ #drive,#hint{bottom:126px}#drive{gap:5px}
+ #motorInfo{bottom:190px}
+ .numbers{gap:9px}.numbers strong{font-size:15px}
+ #drive button{min-width:62px}
+ #drive span{display:none}
+ .tools{gap:5px}
+ #watch{padding:0 10px}
+ .brand b{font-size:17px}.logo{width:24px}
+ #models a{padding:0 8px}
+}
+@media(max-width:389px){:root{--pad:9px}#models a{font-size:13px}#rate button{padding:0 6px}#watch svg{display:none}}
+@media(max-height:530px) and (min-width:581px){
+ :root{--pad:10px}
+ #stats{top:65px}#models{top:9px;left:36%;transform:translateX(-50%)}#models a{padding:0 9px}
+ #rate{top:54px}
+ #drive{bottom:61px}#drive button{height:33px}
+ .bottom{bottom:8px}#angles button{font-size:0;padding:0 9px}
+ #sensor{width:26vw!important;top:117px!important}
+ #motorInfo{bottom:104px}
+}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas><canvas id="sensor" width="800" height="450" hidden style="position:fixed;right:2vw;top:14%;width:min(34vw,560px);border-radius:10px;z-index:1"></canvas><div class="vignette"></div>
+<header><div class="brand"><svg viewBox="0 0 44 40" class="logo" fill="currentColor"><path d="M1 35 17 5H41L37 13H22L10 35ZM15 35 25 17H40L36 25H30L36 35H26L23 30 20 35Z"/></svg><b>RangeBot</b></div>
+<div class="tools"><div id="rate" class="glass tabs" aria-label="仿真速度"><button class="active">1×</button><button>4×</button><button>12×</button></div><button class="glass" id="watch" aria-label="观看双机对比录像"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="4"/><path d="M10 9l5 3-5 3z"/></svg>对比录像</button>
+<button class="glass icon" id="fpv" title="机载画面 (5)" aria-label="机载画面" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="14" r="4"/></svg></button><button id="help" class="glass icon" data-icon="help" title="操作说明" aria-label="操作说明"></button></div></header>
+<nav id="models" aria-label="选择机型" class="glass"><a id="foot" href="?model=go2">Go2 四足</a><a id="wheel" href="?model=go2w">Go2-W 轮足</a></nav>
+<section id="stats"><div class="row" id="status">自主集球</div><div class="row counter"><span id="count">000</span><span class="total">颗入筐</span></div>
+<div class="numbers"><div><div class="row">筐内</div><strong id="load">0</strong><small>/ 32</small></div>
+<div><strong id="speed">0.40</strong><small>m/s</small></div></div></section>
+<div class="glass" id="notice" hidden></div>
+<div class="glass" id="hint" hidden>拖动旋转 · 滚轮缩放</div>
+<div class="glass" id="drive" hidden><span>方向键 / WASD</span><button data-key="a">左转</button><button data-key="w">前进</button><button data-key="s">后退</button><button data-key="d">右转</button></div>
+<div id="motorInfo" class="glass" hidden></div><div class="bottom">
+<div id="angles" class="glass tabs"><button class="active" data-icon="cam">跟随</button><button data-icon="top">俯视</button><button data-icon="orbit">自由</button><button data-icon="gear" title="传动特写 (6)">传动</button></div>
+<div class="glass actions"><button id="play" data-icon="pause">暂停</button><button id="manual" data-icon="pad">手动</button><button id="home" data-icon="home">返航</button><button id="power" data-icon="gear" aria-label="集球电机开关">电机</button><div class="divider"></div><button id="reset" class="icon" data-icon="reset" title="重新撒球并开始" aria-label="重新撒球并开始"></button></div>
+<canvas width="1620" height="972" id="map" hidden></canvas>
+</div>
+<dialog id="info"><div class="row"><h2>操作说明</h2><button id="close" aria-label="关闭">✕</button></div>
+<p>每位访客独立运行一次仿真。切换机型会重新开始，其他访客的进度不受影响。</p>
+<p><b>自主集球</b>　优先选择沿途球多的路线，绕开旗杆。满 32 颗后返航，卸球后自动继续。点击返航也可提前卸球。</p>
+<p><b>手动驾驶</b>　使用 WASD、方向键或屏幕按键。直行收球，转向和倒车时抬起铲口。空格暂停或继续，数字 1、2、3 切换视角，4 查看背筐，5 开关模拟相机，6 查看传动特写。M 控制集球电机，关机时暂停自动集球。自由视角支持旋转和缩放。</p>
+<p><b>俯视图</b>　绿点是已观测的估计球位，橙点是旗杆，H 是卸球站。深色实线为已走路线，虚线为当前计划。</p>
+<p><b>集球驱动</b>　上端减速电机通过 2∶1 同步带驱动输送轴。前端拨轮有独立电机。轴速为模拟设定值。</p><p>上下坡和横坡自动限速，腿部跟随地形调姿，背部底板支撑球筐，输送组件随地面俯仰。橙色圆区表示旗杆周围的避让范围。</p><p>使用加高的模拟 RGB-D 相机识别球，未观测区域按既定边界巡扫。草地、拨轮、挡条、球筐及球间接触由 Rapier 计算。机身与背架采用运动学驱动，卸球为简化动作。未连接真机。</p><p><a href="licenses.txt" target="_blank" rel="noopener">模型和软件许可</a></p></dialog>
+<dialog id="cinema"><div class="row"><h2>左侧 Go2 四足　 /　右侧 Go2-W 轮足</h2><button id="exitVideo" aria-label="关闭录像">✕</button></div>
+<video id="movie" controls playsinline preload="none" src="compare.mp4"></video></dialog>
+<div id="loading"><div><strong id="phase">正在加载练习场</strong><span id="tip">准备机器人和球场模型…</span><button id="replay" hidden>观看对比录像</button></div></div>
+<script>
+const byId=id=>document.getElementById(id)
+window.wheeled=new URLSearchParams(location.search).get('model')==='go2w'
+byId(wheeled?'wheel':'foot').setAttribute('aria-current','page')
+window.lite=matchMedia('(pointer:coarse)').matches||innerWidth<800
+byId('phase').textContent='正在加载 '+(wheeled?'Go2-W 轮足':'Go2 四足')
+byId('watch').onclick=byId('replay').onclick=()=>{
+ byId('cinema').showModal()
+ byId('movie').play().catch(()=>{})
+}
+byId('exitVideo').onclick=()=>byId('cinema').close()
+byId('cinema').onclose=()=>byId('movie').pause()
+async function model(file){
+ const r=await fetch(file+'.bin')
+ if(!r.ok)throw Error('model '+r.status)
+ const stream=r.body.pipeThrough(new DecompressionStream('gzip'))
+ return new Response(stream).json()
+}
+function failed(e){
+ console.error(e)
+ byId('phase').textContent='三维模拟暂时无法启动'
+ byId('tip').textContent='可使用支持 WebGL 2 的新版浏览器重试，或直接看录像。'
+ byId('replay').hidden=false
+ byId('loading').hidden=false
+}
+window.models=Promise.all([model('common'),model(wheeled?'go2w':'go2')]).then(([base,legs])=>{
+ byId('tip').textContent='正在启动物理仿真…'
+ return Object.assign(base,legs)
+})
+models.catch(failed)
+import('./simulator.js').catch(failed)
+</script></body></html>
